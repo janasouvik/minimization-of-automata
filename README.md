@@ -22,7 +22,7 @@ A web application that takes a Deterministic Finite Automaton (DFA) and reduces 
 
 ## Demo
 
-**→ [YOUR_USERNAME.github.io/dfa-minimizer](https://hkubrau.github.io/dfa-minimizer/)**
+**→ [https://hkubrau.github.io/dfa-minimizer/](https://hkubrau.github.io/dfa-minimizer/)**
 
 No installation required. You can also just open `index.html` directly in your browser.
 
