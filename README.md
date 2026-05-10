@@ -1,7 +1,7 @@
 <div align="center">
 
-<img src="assets/favicon-512.png" width="120" height="120" alt="DFA Minimizör Logo"/>
-# DFA Minimizör
+<img src="assets/favicon-512.png" width="160" height="160" alt="DFA Minimizör Logo"/>
+
 
 **Tablo doldurma algoritması ile DFA durum minimizasyonu**
 
