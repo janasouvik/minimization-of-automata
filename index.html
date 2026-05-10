@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DFA Minimizör — Tablo Doldurma</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <div class="shell">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-icon">δ</div>
+        <span class="brand-name">DFA MİNİMİZÖR</span>
+        <span class="brand-sub">/ tablo doldurma algoritması</span>
+      </div>
+      <div class="topbar-sep"></div>
+
+
+    </header>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-scroll">
+
+        <div>
+          <div class="s-label">Hızlı Örnek</div>
+          <div class="ex-grid">
+            <button class="ex-btn" onclick="loadExample(1)">Örnek 1 (5 durum)</button>
+            <button class="ex-btn" onclick="loadExample(2)">Örnek 2 (4 durum)</button>
+            <button class="ex-btn" onclick="loadExample(3)">Örnek 3 (6 durum)</button>
+            <button class="ex-btn" onclick="loadExample(4)">Örnek 4 (6 durum)</button>
+          </div>
+        </div>
+
+        <div class="s-rule"></div>
+
+        <div>
+          <div class="s-label">Dosya</div>
+          <div class="file-row">
+            <button class="file-btn" onclick="document.getElementById('fi').click()">⇑ JSON Yükle</button>
+            <button class="dl-btn" onclick="downloadSampleJSON()" title="Örnek JSON indir">⇓ Örnek</button>
+          </div>
+          <input type="file" id="fi" accept=".json" style="display:none" onchange="loadFile(event)">
+        </div>
+
+        <div class="s-rule"></div>
+
+        <div>
+          <div class="s-label">DFA Tanımı</div>
+          <div class="s-group">
+            <div class="s-field">
+              <label>Durumlar</label>
+              <input id="inp-states" placeholder="q0, q1, q2, q3">
+            </div>
+            <div class="s-field">
+              <label>Alfabe</label>
+              <input id="inp-alpha" placeholder="a, b">
+            </div>
+            <div class="s-field">
+              <label>Geçiş Fonksiyonu</label>
+              <textarea id="inp-trans" placeholder="q0,a=q1&#10;q0,b=q2&#10;q1,a=q3&#10;..."></textarea>
+            </div>
+            <div class="hint">Her satır: <strong>durum,sembol=hedef</strong></div>
+            <div class="s-field">
+              <label>Başlangıç Durumu</label>
+              <input id="inp-start" placeholder="q0">
+            </div>
+            <div class="s-field">
+              <label>Kabul Durumları</label>
+              <input id="inp-accept" placeholder="q2, q3">
+            </div>
+          </div>
+        </div>
+
+        <div class="s-rule"></div>
+
+        <button class="run-btn" onclick="runMinimization()">▶ MİNİMİZE ET</button>
+
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <div class="tabbar">
+        <button class="tab active" onclick="switchTab(this,'tab-result')">Özet</button>
+        <button class="tab" onclick="switchTab(this,'tab-table')">Ayrım Tablosu</button>
+        <button class="tab" onclick="switchTab(this,'tab-steps')">Adım Adım</button>
+        <button class="tab" onclick="switchTab(this,'tab-graph')">Grafik</button>
+        <button class="tab" onclick="switchTab(this,'tab-test')">Dizi Testi</button>
+        <button class="tab" onclick="switchTab(this,'tab-json')">JSON Formatı</button>
+      </div>
+
+      <div class="content">
+
+        <!-- TAB: ÖZET -->
+        <div id="tab-result">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon">∅</div>
+            <div>DFA tanımlayın ve <strong>MİNİMİZE ET</strong>'e basın.</div>
+          </div>
+          <div id="result-body" style="display:none"></div>
+        </div>
+
+        <!-- TAB: AYRIM TABLOSU -->
+        <div id="tab-table" style="display:none">
+          <div class="empty-state" id="empty-table">
+            <div class="empty-icon">▦</div>
+            <div>Önce minimizasyonu çalıştırın.</div>
+          </div>
+          <div id="table-body" style="display:none"></div>
+        </div>
+
+        <!-- TAB: ADIM ADIM -->
+        <div id="tab-steps" style="display:none">
+          <div class="empty-state" id="empty-steps">
+            <div class="empty-icon">≡</div>
+            <div>Önce minimizasyonu çalıştırın.</div>
+          </div>
+          <div id="steps-body" style="display:none"></div>
+        </div>
+
+        <!-- TAB: GRAFİK -->
+        <div id="tab-graph" style="display:none">
+          <div class="empty-state" id="empty-graph">
+            <div class="empty-icon">◎</div>
+            <div>Önce minimizasyonu çalıştırın.</div>
+          </div>
+          <div id="graph-body" style="display:none"></div>
+        </div>
+
+        <!-- TAB: DİZİ TESTİ -->
+        <div id="tab-test" style="display:none">
+          <div class="empty-state" id="empty-test">
+            <div class="empty-icon">→</div>
+            <div>Önce minimizasyonu çalıştırın, ardından dizi girin.</div>
+          </div>
+          <div id="test-body" style="display:none">
+            <div class="panel">
+              <div class="panel-head">🔬 Minimum DFA'da Dizi Testi</div>
+              <div class="panel-body">
+                <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Minimize edilmiş DFA'nın kabul ettiği ya
+                  da reddettiği bir dizi girin.</p>
+                <div class="test-row">
+                  <input id="test-inp" placeholder="aab, bba, ε (boş dizi)..."
+                    onkeydown="if(event.key==='Enter')testString()">
+                  <button class="test-btn" onclick="testString()">Test</button>
+                </div>
+                <div id="test-result" class="test-result" style="display:none"></div>
+              </div>
+            </div>
+            <div class="panel" id="access-panel">
+              <div class="panel-head">⚡ Erişilebilirlik Analizi</div>
+              <div class="panel-body">
+                <p style="font-size:11px;color:var(--muted);margin-bottom:10px">BFS ile başlangıç durumundan
+                  erişilemeyen durumlar minimizasyon öncesinde zaten elenebilir.</p>
+                <div id="access-body"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: JSON FORMATI -->
+        <div id="tab-json" style="display:none">
+          <div class="panel">
+            <div class="panel-head">📄 JSON Dosya Formatı</div>
+            <div class="panel-body json-doc">
+              <p>DFA'yı bir JSON dosyasına kaydedin ve <strong>JSON Yükle</strong> ile içe aktarın.</p>
+              <pre>{
+  "states":      ["q0", "q1", "q2", "q3"],
+  "alphabet":    ["a", "b"],
+  "startState":  "q0",
+  "acceptStates":["q3"],
+  "transitions": {
+    "q0": { "a": "q1", "b": "q2" },
+    "q1": { "a": "q3", "b": "q0" },
+    "q2": { "a": "q0", "b": "q3" },
+    "q3": { "a": "q3", "b": "q3" }
+  }
+}</pre>
+              <p><strong>Alanlar:</strong></p>
+              <table style="font-size:11px;width:auto">
+                <thead>
+                  <tr>
+                    <th>Alan</th>
+                    <th>Tür</th>
+                    <th>Açıklama</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="st">states</td>
+                    <td>string[]</td>
+                    <td>Tüm durum adları</td>
+                  </tr>
+                  <tr>
+                    <td class="st">alphabet</td>
+                    <td>string[]</td>
+                    <td>Giriş sembolleri</td>
+                  </tr>
+                  <tr>
+                    <td class="st">startState</td>
+                    <td>string</td>
+                    <td>Başlangıç durumu (states içinde olmalı)</td>
+                  </tr>
+                  <tr>
+                    <td class="st">acceptStates</td>
+                    <td>string[]</td>
+                    <td>Kabul durumları listesi</td>
+                  </tr>
+                  <tr>
+                    <td class="st">transitions</td>
+                    <td>object</td>
+                    <td>transitions[durum][sembol] = hedef</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /content -->
+    </main>
+  </div>
+
+
+  <script src="js/app.js"></script>
+</body>
+
+</html>
