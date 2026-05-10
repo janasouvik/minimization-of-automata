@@ -1,9 +1,8 @@
 <div align="center">
 
-<img src="assets/favicon-512.png" width="300" height="300" alt="DFA Minimizör Logo"/>
+<img src="assets/favicon-512.png" width="300" height="300" alt="DFA Minimizer Logo"/>
 
-
-**Tablo doldurma algoritması ile DFA durum minimizasyonu**
+**DFA state minimization via the table filling algorithm**
 
 [![Demo](https://img.shields.io/badge/demo-live-d4a72c?style=flat-square&logo=github)](https://YOUR_USERNAME.github.io/dfa-minimizer)
 [![License](https://img.shields.io/badge/license-MIT-39d0c8?style=flat-square)](#)
@@ -13,11 +12,11 @@
 
 ---
 
-## Nedir?
+## What is it?
 
-Verilen bir Deterministik Sonlu Otomatı (DFA), **tablo doldurma (table filling)** algoritması kullanarak mümkün olan en az durum sayısına sahip eşdeğer DFA'ya dönüştüren web uygulaması. Minimizasyon süreci adım adım görselleştirilir; sonuç orijinal DFA ile karşılaştırmalı olarak grafik üzerinde gösterilir.
+A web application that takes a Deterministic Finite Automaton (DFA) and reduces it to an equivalent DFA with the minimum possible number of states using the **table filling (Mark)** algorithm. The minimization process is visualized step by step and the result is shown side-by-side with the original DFA on an interactive graph.
 
-> Biçimsel Diller ve Otomata dersi — Proje No: 2
+> Formal Languages and Automata — Project No: 2
 
 ---
 
@@ -25,44 +24,44 @@ Verilen bir Deterministik Sonlu Otomatı (DFA), **tablo doldurma (table filling)
 
 **→ [YOUR_USERNAME.github.io/dfa-minimizer](https://YOUR_USERNAME.github.io/dfa-minimizer)**
 
-Kurulum gerekmez. `index.html` dosyasını tarayıcıda açarak da çalıştırabilirsiniz.
+No installation required. You can also just open `index.html` directly in your browser.
 
 ---
 
-## Özellikler
+## Features
 
 | | |
 |---|---|
-| **Tablo doldurma algoritması** | Temel işaretleme + yayılım iterasyonları + Union-Find birleştirme |
-| **Adım adım açıklama** | Her iterasyonda hangi çiftin neden işaretlendiği listelenir |
-| **Ayrım tablosu** | Tüm durum çiftleri için ✕ / ≡ matrisi |
-| **Grafik çizimi** | Orijinal ve minimum DFA canvas üzerinde karşılaştırmalı gösterim |
-| **Dizi testi** | Minimize edilmiş DFA'da giriş dizisi test edilir; geçiş izi ve red/kabul nedeni gösterilir |
-| **Erişilebilirlik analizi** | BFS ile başlangıçtan erişilemeyen durumlar tespit edilir |
-| **JSON desteği** | DFA dosyadan yüklenir; örnek JSON indirilebilir |
-| **4 hazır örnek** | Tek tıkla yüklenebilen örnek DFA'lar |
+| **Table filling algorithm** | Base marking + propagation iterations + Union-Find merging |
+| **Step-by-step breakdown** | Every marked pair per iteration is listed with its reason |
+| **Distinguishability table** | Full ✕ / ≡ matrix for all state pairs |
+| **Graph visualization** | Original and minimized DFA drawn side-by-side on canvas |
+| **String tester** | Test any input string on the minimized DFA; shows transition trace and accept/reject reason |
+| **Reachability analysis** | BFS from the start state to detect unreachable states |
+| **JSON support** | Load a DFA from file; download a ready-made example JSON |
+| **4 built-in examples** | One-click example DFAs to get started immediately |
 
 ---
 
-## Kullanım
+## Usage
 
-### Elle Giriş
+### Manual Input
 
-Sol panele DFA tanımını girin:
+Enter the DFA definition in the left panel:
 
-| Alan | Format | Örnek |
+| Field | Format | Example |
 |---|---|---|
-| Durumlar | virgülle ayrılmış | `q0, q1, q2, q3` |
-| Alfabe | virgülle ayrılmış | `a, b` |
-| Geçiş Fonksiyonu | her satıra bir kural | `q0,a=q1` |
-| Başlangıç Durumu | tek durum adı | `q0` |
-| Kabul Durumları | virgülle ayrılmış | `q2, q3` |
+| States | comma-separated | `q0, q1, q2, q3` |
+| Alphabet | comma-separated | `a, b` |
+| Transition Function | one rule per line | `q0,a=q1` |
+| Start State | single state name | `q0` |
+| Accept States | comma-separated | `q2, q3` |
 
-**MİNİMİZE ET** butonuna basın. Sonuçlar Özet, Ayrım Tablosu, Adım Adım, Grafik ve Dizi Testi sekmelerinden incelenebilir.
+Click **MİNİMİZE ET**. Results are available across five tabs: Summary, Distinguishability Table, Step-by-Step, Graph, and String Test.
 
-### JSON ile Giriş
+### JSON Input
 
-**⇓ Örnek** butonuyla örnek JSON indirin, düzenleyin ve **⇑ JSON Yükle** ile aktarın.
+Download an example with the **⇓ Example** button, edit it, then load it with **⇑ Load JSON**.
 
 ```json
 {
@@ -81,34 +80,34 @@ Sol panele DFA tanımını girin:
 
 ---
 
-## Algoritma
+## Algorithm
 
-Tablo doldurma üç aşamada çalışır:
+The table filling algorithm runs in three phases:
 
-1. **Temel işaretleme** — biri kabul, diğeri kabul-dışı olan tüm `(p, q)` çiftleri işaretlenir.
-2. **Yayılım** — herhangi bir `a` sembolü için `δ(p,a)` ve `δ(q,a)` işaretliyse `(p,q)` de işaretlenir; değişme durmayana kadar tekrar eder.
-3. **Birleştirme** — işaretlenmemiş çiftler eşdeğerdir. Union-Find ile gruplandırılır, her grup tek durum olarak temsil edilir.
+1. **Base marking** — all pairs `(p, q)` where one is an accept state and the other is not are marked as distinguishable.
+2. **Propagation** — for any symbol `a`, if `(δ(p,a), δ(q,a))` is already marked, then `(p, q)` is marked too. Repeats until no new pairs are marked.
+3. **Merging** — unmarked pairs are equivalent. They are grouped via Union-Find and each group is represented as a single state in the minimized DFA.
 
 ---
 
-## Proje Yapısı
+## Project Structure
 
 ```
 dfa-minimizer/
-├── index.html          # HTML iskeleti
+├── index.html          # HTML skeleton
 ├── assets/
-│   └── favicon.svg     # Site ikonu
+│   └── favicon.svg     # Site icon
 ├── css/
-│   └── style.css       # Stiller
+│   └── style.css       # Styles
 ├── js/
-│   └── app.js          # Tüm uygulama mantığı
+│   └── app.js          # All application logic
 └── README.md
 ```
 
 ---
 
-## Teknolojiler
+## Tech Stack
 
-- Vanilla JavaScript (ES6+) — sıfır bağımlılık
-- HTML5 Canvas — DFA grafik çizimi
+- Vanilla JavaScript (ES6+) — zero dependencies
+- HTML5 Canvas — DFA graph rendering
 - IBM Plex Mono / IBM Plex Sans (Google Fonts)
