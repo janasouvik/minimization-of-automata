@@ -6,9 +6,12 @@
 
 **Formal Languages & Automata Theory — Undergraduate Computer Science Project**
 
+[![Live Site](https://img.shields.io/badge/GitHub%20Pages-live-d4a72c?style=flat-square&logo=github)](https://janasouvik.github.io/minimization-of-automata/)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-javascript-58a6ff?style=flat-square&logo=javascript&logoColor=white)](#)
 [![JFLAP Compatible](https://img.shields.io/badge/JFLAP-.jff%20compatible-39d0c8?style=flat-square)](#)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-none-3fb950?style=flat-square)](#)
+
+**Live Deployment:** [https://janasouvik.github.io/minimization-of-automata/](https://janasouvik.github.io/minimization-of-automata/)
 
 </div>
 
@@ -120,8 +123,20 @@ dfa-minimizer/
 └── README.md
 ```
 
-## 15. How to Run the Application
-### Option A: Lightweight Local HTTP Server (Recommended)
+## 15. How to Run and Deploy the Application
+### Live Website (GitHub Pages)
+- **Public URL:** [https://janasouvik.github.io/minimization-of-automata/](https://janasouvik.github.io/minimization-of-automata/)
+
+### GitHub Pages Deployment Setup
+This project is a 100% static client-side web application (HTML, CSS, Vanilla JS) with relative asset paths and zero backend dependencies:
+1. Push the repository to GitHub (`main` branch, with `index.html` at the repository root).
+2. Open the repository on GitHub: `https://github.com/janasouvik/minimization-of-automata/`.
+3. Go to **Settings → Pages**.
+4. Under **Build and deployment → Source**, select **Deploy from a branch**.
+5. Under **Branch**, select **`main`** and folder **`/ (root)`**, then click **Save**.
+6. Wait 1–2 minutes for GitHub Pages to publish, then open `https://janasouvik.github.io/minimization-of-automata/`.
+
+### Option A: Lightweight Local HTTP Server
 ```bash
 cd /Users/souvik/Desktop/dfa-minimizer
 python3 -m http.server 8000 --bind 127.0.0.1
@@ -174,4 +189,3 @@ This project successfully extends a lightweight DFA Minimizer into a complete, J
 1. Hopcroft, J. E., Motwani, R., & Ullman, J. D. *Introduction to Automata Theory, Languages, and Computation* (3rd Edition), Pearson.
 2. Linz, P. *An Introduction to Formal Languages and Automata* (6th Edition), Jones & Bartlett Learning.
 3. Rodger, S. H., & Finley, T. W. *JFLAP: An Interactive Formal Languages and Automata Package*, Duke University ([https://www.jflap.org/](https://www.jflap.org/)).
-4. Base Repository: [https://github.com/Hkubrau/dfa-minimizer](https://github.com/Hkubrau/dfa-minimizer)
