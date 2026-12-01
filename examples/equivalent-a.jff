@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--Sample JFLAP DFA A: Strings over {a, b} with an even number of a's (4-state unminimized form)-->
+<structure>
+	<type>fa</type>
+	<automaton>
+		<state id="0" name="q0">
+			<x>160.0</x>
+			<y>120.0</y>
+			<initial/>
+			<final/>
+		</state>
+		<state id="1" name="q1">
+			<x>340.0</x>
+			<y>120.0</y>
+		</state>
+		<state id="2" name="q2">
+			<x>160.0</x>
+			<y>280.0</y>
+			<final/>
+		</state>
+		<state id="3" name="q3">
+			<x>340.0</x>
+			<y>280.0</y>
+		</state>
+		<transition><from>0</from><to>1</to><read>a</read></transition>
+		<transition><from>0</from><to>2</to><read>b</read></transition>
+		<transition><from>1</from><to>0</to><read>a</read></transition>
+		<transition><from>1</from><to>3</to><read>b</read></transition>
+		<transition><from>2</from><to>3</to><read>a</read></transition>
+		<transition><from>2</from><to>0</to><read>b</read></transition>
+		<transition><from>3</from><to>2</to><read>a</read></transition>
+		<transition><from>3</from><to>1</to><read>b</read></transition>
+	</automaton>
+</structure>

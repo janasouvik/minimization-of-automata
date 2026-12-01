@@ -2,9 +2,9 @@
 // data.js
 // ════════════════════════════════════════════════════════════
 
-// ── Örnek Veriler & Dosya İşlemleri ──────────────────────────
+// ── Sample Data & File Operations ──────────────────────────────
 // ─────────────────────────────────────────────────────────────
-// ÖRNEKLER
+// EXAMPLES
 // ─────────────────────────────────────────────────────────────
 const EXAMPLES = {
   1: {
@@ -52,23 +52,37 @@ function loadFile(event) {
   const r = new FileReader();
   r.onload = e => {
     try {
-      const dfa = JSON.parse(e.target.result);
-      if (!dfa.states || !dfa.alphabet || !dfa.startState || !dfa.acceptStates || !dfa.transitions)
-        throw new Error('Zorunlu alanlar eksik: states, alphabet, startState, acceptStates, transitions');
-      document.getElementById('inp-states').value = dfa.states.join(', ');
-      document.getElementById('inp-alpha').value = dfa.alphabet.join(', ');
-      document.getElementById('inp-start').value = dfa.startState;
-      document.getElementById('inp-accept').value = dfa.acceptStates.join(', ');
-      const lines = [];
-      for (const st in dfa.transitions)
-        for (const sym in dfa.transitions[st])
-          lines.push(`${st},${sym}=${dfa.transitions[st][sym]}`);
-      document.getElementById('inp-trans').value = lines.join('\n');
-      alert('✓ DFA basariyla yuklendi: ' + file.name);
-    } catch (err) { alert('JSON okunamadi: ' + err.message); }
+      if (file.name.toLowerCase().endsWith('.jff')) {
+        const { dfa, meta } = parseJFLAP(e.target.result);
+        const fields = dfaToFormFields(dfa);
+        document.getElementById('inp-states').value = fields.states;
+        document.getElementById('inp-alpha').value = fields.alpha;
+        document.getElementById('inp-start').value = fields.start;
+        document.getElementById('inp-accept').value = fields.accept;
+        document.getElementById('inp-trans').value = fields.trans;
+        const note = meta.addedDeadState
+          ? `\nNote: Completed ${meta.completedTransitions} missing transition(s) using trap state "${meta.deadStateName}".`
+          : '';
+        alert('✓ JFLAP DFA loaded successfully: ' + file.name + note);
+      } else {
+        const dfa = JSON.parse(e.target.result);
+        if (!dfa.states || !dfa.alphabet || !dfa.startState || !dfa.acceptStates || !dfa.transitions)
+          throw new Error('Missing required fields: states, alphabet, startState, acceptStates, transitions');
+        document.getElementById('inp-states').value = dfa.states.join(', ');
+        document.getElementById('inp-alpha').value = dfa.alphabet.join(', ');
+        document.getElementById('inp-start').value = dfa.startState;
+        document.getElementById('inp-accept').value = dfa.acceptStates.join(', ');
+        const lines = [];
+        for (const st in dfa.transitions)
+          for (const sym in dfa.transitions[st])
+            lines.push(`${st},${sym}=${dfa.transitions[st][sym]}`);
+        document.getElementById('inp-trans').value = lines.join('\n');
+        alert('✓ DFA loaded successfully: ' + file.name);
+      }
+    } catch (err) { alert('Failed to load file: ' + err.message); }
     event.target.value = '';
   };
-  r.onerror = () => { alert('Dosya okunamadi.'); event.target.value = ''; };
+  r.onerror = () => { alert('Failed to read file.'); event.target.value = ''; };
   r.readAsText(file);
 }
 
@@ -87,7 +101,7 @@ function downloadSampleJSON() {
   };
   const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement('a'), { href: url, download: 'ornek_dfa.json' });
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'sample_dfa.json' });
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -95,7 +109,7 @@ function downloadSampleJSON() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// SEKME
+// TABS
 // ─────────────────────────────────────────────────────────────
 
 
@@ -103,19 +117,30 @@ function downloadSampleJSON() {
 // algorithm.js
 // ════════════════════════════════════════════════════════════
 
-// ── DFA Ayrıştırma & Minimizasyon Algoritması ────────────────
+// ── DFA Parsing & Minimization Algorithm ──────────────────────
 function parseDFA() {
+  if (typeof parseStrictDFA === 'function') {
+    return parseStrictDFA({
+      statesText: document.getElementById('inp-states').value,
+      alphaText: document.getElementById('inp-alpha').value,
+      transText: document.getElementById('inp-trans').value,
+      startText: document.getElementById('inp-start').value,
+      acceptText: document.getElementById('inp-accept').value,
+      label: 'DFA'
+    });
+  }
+
   const states = document.getElementById('inp-states').value.split(',').map(s => s.trim()).filter(Boolean);
   const alpha = document.getElementById('inp-alpha').value.split(',').map(s => s.trim()).filter(Boolean);
   const start = document.getElementById('inp-start').value.trim();
   const accept = document.getElementById('inp-accept').value.split(',').map(s => s.trim()).filter(Boolean);
 
-  if (!states.length) throw new Error('Durum listesi boş');
-  if (!alpha.length) throw new Error('Alfabe boş');
-  if (!start) throw new Error('Başlangıç durumu girilmedi');
-  if (!states.includes(start)) throw new Error(`Başlangıç durumu "${start}" listede yok`);
+  if (!states.length) throw new Error('State list is empty');
+  if (!alpha.length) throw new Error('Alphabet is empty');
+  if (!start) throw new Error('Initial state is not specified');
+  if (!states.includes(start)) throw new Error(`Initial state "${start}" is not in the state list`);
   for (const a of accept)
-    if (!states.includes(a)) throw new Error(`Kabul durumu "${a}" listede yok`);
+    if (!states.includes(a)) throw new Error(`Accept state "${a}" is not in the state list`);
 
   const transitions = {};
   states.forEach(s => { transitions[s] = {}; });
@@ -123,11 +148,11 @@ function parseDFA() {
   for (const line of document.getElementById('inp-trans').value.trim().split('\n')) {
     if (!line.trim()) continue;
     const m = line.match(/^([^,]+),([^=]+)=(.+)$/);
-    if (!m) throw new Error(`Geçiş formatı hatalı: "${line}"\nBeklenen: durum,sembol=hedef`);
+    if (!m) throw new Error(`Invalid transition format: "${line}"\nExpected: state,symbol=target`);
     const [, from, sym, to] = m.map(x => x.trim());
-    if (!states.includes(from)) throw new Error(`Tanımsız kaynak durum: "${from}"`);
-    if (!states.includes(to)) throw new Error(`Tanımsız hedef durum: "${to}"`);
-    if (!alpha.includes(sym)) throw new Error(`Tanımsız sembol: "${sym}"`);
+    if (!states.includes(from)) throw new Error(`Undefined source state: "${from}"`);
+    if (!states.includes(to)) throw new Error(`Undefined target state: "${to}"`);
+    if (!alpha.includes(sym)) throw new Error(`Undefined symbol: "${sym}"`);
     transitions[from][sym] = to;
   }
 
@@ -135,7 +160,7 @@ function parseDFA() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// ERİŞİLEBİLİRLİK (BFS)
+// REACHABILITY (BFS)
 // ─────────────────────────────────────────────────────────────
 function reachableStates(dfa) {
   const visited = new Set([dfa.startState]);
@@ -151,7 +176,7 @@ function reachableStates(dfa) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// TABLO DOLDURMA MİNİMİZASYON
+// TABLE FILLING MINIMIZATION
 // ─────────────────────────────────────────────────────────────
 function tableFillingMinimize(dfa) {
   const { states, alpha, acceptStates, transitions } = dfa;
@@ -164,8 +189,8 @@ function tableFillingMinimize(dfa) {
     for (let j = i + 1; j < n; j++)
       table[key(i, j)] = null;
 
-  // Adım 1 — Temel işaretleme
-  steps.push({ type: 'init', text: 'Tablo başlatılıyor — tüm çiftler başlangıçta eşdeğer kabul edilir.' });
+  // Step 1 — Base marking
+  steps.push({ type: 'init', text: 'Initializing table — all state pairs are initially assumed equivalent.' });
   const initPairs = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -174,9 +199,9 @@ function tableFillingMinimize(dfa) {
       if (iF !== jF) { table[key(i, j)] = true; initPairs.push(`(${states[i]}, ${states[j]})`); }
     }
   }
-  steps.push({ type: 'base', text: `Temel ayrım: biri kabul, diğeri kabul-olmayan ${initPairs.length} çift işaretlendi.`, pairs: initPairs });
+  steps.push({ type: 'base', text: `Base marking: marked ${initPairs.length} pair(s) where one state is accepting and the other is non-accepting.`, pairs: initPairs });
 
-  // Adım 2 — Yayılım
+  // Step 2 — Propagation
   let changed = true, iter = 0;
   while (changed) {
     changed = false; iter++;
@@ -199,10 +224,10 @@ function tableFillingMinimize(dfa) {
       }
     }
     if (iterPairs.length)
-      steps.push({ type: 'iter', iter, text: `İterasyon ${iter}: ${iterPairs.length} yeni çift işaretlendi.`, pairs: iterPairs });
+      steps.push({ type: 'iter', iter, text: `Iteration ${iter}: marked ${iterPairs.length} new pair(s).`, pairs: iterPairs });
   }
 
-  // Eşdeğer çiftler
+  // Equivalent pairs
   const eqvPairs = [];
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++)
@@ -211,8 +236,8 @@ function tableFillingMinimize(dfa) {
   steps.push({
     type: 'equiv',
     text: eqvPairs.length
-      ? `Eşdeğer çiftler: ${eqvPairs.map(p => `(${p[0]}, ${p[1]})`).join(', ')}`
-      : 'Eşdeğer çift bulunamadı — DFA zaten minimal.'
+      ? `Equivalent pairs: ${eqvPairs.map(p => `(${p[0]}, ${p[1]})`).join(', ')}`
+      : 'No equivalent pairs found — the DFA is already minimal.'
   });
 
   // Union-Find
@@ -245,7 +270,7 @@ function tableFillingMinimize(dfa) {
       if (t) minTrans[nameMap[s]][sym] = nameMap[t];
     }
 
-  steps.push({ type: 'merge', text: `Birleştirme: ${n} durum → ${minStates.length} durum`, groups, nameMap });
+  steps.push({ type: 'merge', text: `Merging: ${n} states → ${minStates.length} states`, groups, nameMap });
 
   return {
     origDFA: dfa,
@@ -255,7 +280,7 @@ function tableFillingMinimize(dfa) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// ÇALIŞTIR
+// RUN
 // ─────────────────────────────────────────────────────────────
 let lastResult = null;
 
@@ -265,14 +290,14 @@ let lastResult = null;
 // ui.js
 // ════════════════════════════════════════════════════════════
 
-// ── Arayüz Kontrolü & Minimizasyon Çalıştırıcı ──────────────
+// ── UI Control & Minimization Runner ──────────────────────────
 function switchTab(btn, id) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('.content > div[id^="tab-"]').forEach(d => d.style.display = 'none');
   document.getElementById(id).style.display = 'block';
 
-  // Eğer sonuçlar zaten hesaplandıysa, sekmeye özel iç paneli de göster
+  // If results are already computed, also display the tab-specific inner panel
   if (lastResult) {
     const innerMap = {
       'tab-result': 'result-body',
@@ -284,7 +309,7 @@ function switchTab(btn, id) {
     if (innerMap[id]) {
       const inner = document.getElementById(innerMap[id]);
       if (inner) inner.style.display = 'block';
-      // empty-state'i gizle
+      // Hide empty-state
       const emptyMap = {
         'tab-result': 'empty-state',
         'tab-table': 'empty-table',
@@ -304,15 +329,15 @@ function switchTab(btn, id) {
 // ─────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────
-// ERİŞİLEBİLİRLİK (BFS)
+// REACHABILITY (BFS)
 // ─────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────
-// TABLO DOLDURMA MİNİMİZASYON
+// TABLE FILLING MINIMIZATION
 // ─────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────
-// ÇALIŞTIR
+// RUN
 // ─────────────────────────────────────────────────────────────
 
 function runMinimization() {
@@ -321,11 +346,13 @@ function runMinimization() {
   catch (err) {
     ['empty-state', 'empty-table', 'empty-steps', 'empty-graph', 'empty-test'].forEach(id => setVisible(id, false));
     document.getElementById('result-body').style.display = 'block';
-    document.getElementById('result-body').innerHTML = `<div class="error-msg">⚠ Giriş Hatası<br><span style="font-size:10px;font-weight:400">${err.message}</span></div>`;
+    document.getElementById('result-body').innerHTML = `<div class="error-msg">⚠ Input Error<br><span style="font-size:10px;font-weight:400">${err.message}</span></div>`;
     return;
   }
 
-  const res = tableFillingMinimize(dfa);
+  const res = typeof minimizeWithReachability === 'function'
+    ? minimizeWithReachability(dfa, tableFillingMinimize)
+    : tableFillingMinimize(dfa);
   lastResult = res;
 
   renderOverview(res);
@@ -341,7 +368,7 @@ function runMinimization() {
   setVisible('empty-graph', false);
   if (document.getElementById('tab-graph').style.display !== 'none') renderGraph(res);
 
-  // Aktif sekme dizi testi ise test-body'yi de göster
+  // If the active tab is String Test, also show test-body
   const activeTab = document.querySelector('.tab.active');
   if (activeTab) {
     const tabId = activeTab.getAttribute('onclick').match(/'([^']+)'/)?.[1];
@@ -355,7 +382,7 @@ function setVisible(id, show) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// ÖZET
+// SUMMARY
 // ─────────────────────────────────────────────────────────────
 
 
@@ -363,41 +390,44 @@ function setVisible(id, show) {
 // render.js
 // ════════════════════════════════════════════════════════════
 
-// ── Sonuç Render Fonksiyonları & Grafik ──────────────────────
+// ── Result Render Functions & Graph ───────────────────────────
 function renderOverview(r) {
   const { origDFA, minDFA, eqvPairs, groups, nameMap } = r;
   const reduced = origDFA.states.length - minDFA.states.length;
 
   let h = `<div class="stat-row">
-    <div class="stat-card"><div class="val" style="color:var(--red)">${origDFA.states.length}</div><div class="lbl">Orijinal Durum</div></div>
-    <div class="stat-card"><div class="val" style="color:var(--teal)">${minDFA.states.length}</div><div class="lbl">Minimum Durum</div></div>
-    <div class="stat-card"><div class="val" style="color:${reduced > 0 ? 'var(--amber2)' : 'var(--muted)'}">${reduced}</div><div class="lbl">Azaltılan</div></div>
+    <div class="stat-card"><div class="val" style="color:var(--red)">${origDFA.states.length}</div><div class="lbl">Original States</div></div>
+    <div class="stat-card"><div class="val" style="color:var(--teal)">${minDFA.states.length}</div><div class="lbl">Minimum States</div></div>
+    <div class="stat-card"><div class="val" style="color:${reduced > 0 ? 'var(--amber2)' : 'var(--muted)'}">${reduced}</div><div class="lbl">States Reduced</div></div>
   </div>`;
 
   if (!reduced)
-    h += `<div class="info-box">✓ Bu DFA zaten minimal — hiçbir durum birleştirilemedi.</div>`;
+    h += `<div class="info-box">✓ This DFA is already minimal — no states could be merged.</div>`;
+
+  if (r.unreachableStates && r.unreachableStates.length)
+    h += `<div class="info-box">⚡ Eliminated ${r.unreachableStates.length} unreachable state(s) via BFS before table filling: <strong>${r.unreachableStates.join(', ')}</strong></div>`;
 
   if (eqvPairs.length) {
-    h += `<div class="panel"><div class="panel-head">≡ Eşdeğer Çiftler (Birleştirilen)</div><div class="panel-body"><div class="chips">`;
+    h += `<div class="panel"><div class="panel-head">≡ Equivalent Pairs (Merged)</div><div class="panel-body"><div class="chips">`;
     for (const [a, b] of eqvPairs) h += `<span class="chip">${a} ≡ ${b}</span>`;
     h += `</div></div></div>`;
   }
 
-  h += `<div class="panel"><div class="panel-head">⊞ Durum Grupları</div><div class="panel-body"><div class="tbl-wrap">
-    <table><thead><tr><th>Yeni Durum</th><th>Orijinal Durumlar</th><th>Rol</th></tr></thead><tbody>`;
+  h += `<div class="panel"><div class="panel-head">⊞ State Groups</div><div class="panel-body"><div class="tbl-wrap">
+    <table><thead><tr><th>New State</th><th>Original States</th><th>Role</th></tr></thead><tbody>`;
   for (const root in groups) {
     const nm = nameMap[root];
     const members = groups[root];
     const isStart = members.includes(origDFA.startState);
     const isAccept = members.some(m => origDFA.acceptStates.includes(m));
     let roles = '';
-    if (isStart) roles += `<span class="chip" style="background:rgba(188,140,255,.1);border-color:rgba(188,140,255,.3);color:var(--purple)">→ başlangıç</span> `;
-    if (isAccept) roles += `<span class="chip" style="background:rgba(212,167,44,.1);border-color:rgba(212,167,44,.3);color:var(--amber2)">★ kabul</span>`;
+    if (isStart) roles += `<span class="chip" style="background:rgba(188,140,255,.1);border-color:rgba(188,140,255,.3);color:var(--purple)">→ initial</span> `;
+    if (isAccept) roles += `<span class="chip" style="background:rgba(212,167,44,.1);border-color:rgba(212,167,44,.3);color:var(--amber2)">★ accepting</span>`;
     h += `<tr><td class="st">${nm}</td><td>{ ${members.join(', ')} }</td><td>${roles || '—'}</td></tr>`;
   }
   h += `</tbody></table></div></div></div>`;
 
-  h += `<div class="panel"><div class="panel-head">δ Minimum DFA Geçiş Tablosu</div><div class="panel-body"><div class="tbl-wrap">
+  h += `<div class="panel"><div class="panel-head">δ Minimized DFA Transition Table</div><div class="panel-body"><div class="tbl-wrap">
     <table><thead><tr><th>δ</th>`;
   for (const sym of minDFA.alpha) h += `<th>${sym}</th>`;
   h += `</tr></thead><tbody>`;
@@ -411,21 +441,26 @@ function renderOverview(r) {
   }
   h += `</tbody></table></div></div></div>`;
 
+  h += `<div class="jflap-export-bar">
+    <button class="dl-btn" onclick="exportMinimizerJFLAP('orig')">⇓ Export Original (.jff)</button>
+    <button class="dl-btn" onclick="exportMinimizerJFLAP('min')">⇓ Export Minimized (.jff)</button>
+  </div>`;
+
   document.getElementById('result-body').innerHTML = h;
 }
 
 // ─────────────────────────────────────────────────────────────
-// AYRIM TABLOSU
+// DISTINGUISHABILITY TABLE
 // ─────────────────────────────────────────────────────────────
 function renderDistTable(r) {
-  const states = r.origDFA.states;
+  const states = r.tableStates || r.origDFA.states;
   const n = states.length;
   const key = (i, j) => i < j ? `${i},${j}` : `${j},${i}`;
 
   let h = `<div class="panel"><div class="panel-head">
-    ▦ Ayırt Edilebilirlik Tablosu
-    <span style="color:var(--red);font-size:9px">✕ ayrışır</span>
-    <span style="color:var(--teal);font-size:9px">≡ eşdeğer</span>
+    ▦ Distinguishability Table
+    <span style="color:var(--red);font-size:9px">✕ distinguishable</span>
+    <span style="color:var(--teal);font-size:9px">≡ equivalent</span>
   </div><div class="panel-body"><div class="tbl-wrap"><table><thead><tr><th></th>`;
   for (let i = 0; i < n - 1; i++) h += `<th>${states[i]}</th>`;
   h += `</tr></thead><tbody>`;
@@ -445,7 +480,7 @@ function renderDistTable(r) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// ADIM ADIM
+// STEP-BY-STEP
 // ─────────────────────────────────────────────────────────────
 function renderSteps(r) {
   let h = `<div class="step-list">`;
@@ -453,16 +488,18 @@ function renderSteps(r) {
     let body = '';
     if (step.type === 'init') {
       body = step.text;
+    } else if (step.type === 'unreachable') {
+      body = `<span class="hl">${step.text}</span>`;
     } else if (step.type === 'base') {
       const ps = step.pairs.length
         ? step.pairs.map(p => `<span class="hl2">${p}</span>`).join(' ')
-        : '<span style="color:var(--muted)">yok</span>';
+        : '<span style="color:var(--muted)">none</span>';
       body = `${step.text}<div class="chips" style="margin-top:6px">${ps}</div>`;
     } else if (step.type === 'iter') {
       const rows = step.pairs.slice(0, 8).map(p =>
         `<span class="hl2">${p.pair}</span> <span style="color:var(--muted)">—[${p.sym}]→</span> <span class="hl">${p.via}</span>`
       ).join('<br>');
-      const more = step.pairs.length > 8 ? `<br><span style="color:var(--muted);font-size:9px">… ve ${step.pairs.length - 8} çift daha</span>` : '';
+      const more = step.pairs.length > 8 ? `<br><span style="color:var(--muted);font-size:9px">… and ${step.pairs.length - 8} more pair(s)</span>` : '';
       body = `${step.text}<div style="margin-top:6px;font-size:10px;line-height:1.7">${rows}${more}</div>`;
     } else if (step.type === 'equiv') {
       body = `<span class="hl3">${step.text}</span>`;
@@ -480,22 +517,22 @@ function renderSteps(r) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// GRAFİK
+// GRAPH
 // ─────────────────────────────────────────────────────────────
 function renderGraph(r) {
   const div = document.getElementById('graph-body');
   const n1 = r.origDFA.states.length;
   const n2 = r.minDFA.states.length;
-  // Durum sayısına göre canvas yüksekliğini ayarla
+  // Adjust canvas height based on number of states
   const h1 = Math.max(420, n1 * 110);
   const h2 = Math.max(380, n2 * 110);
   div.innerHTML = `
     <div class="graph-wrap">
-      <h3>Orijinal DFA <span class="badge before">${n1} durum</span></h3>
+      <h3>Original DFA <span class="badge before">${n1} states</span></h3>
       <canvas id="cv-orig" style="height:${h1}px"></canvas>
     </div>
     <div class="graph-wrap">
-      <h3>Minimum DFA <span class="badge after">${n2} durum</span></h3>
+      <h3>Minimized DFA <span class="badge after">${n2} states</span></h3>
       <canvas id="cv-min" style="height:${h2}px"></canvas>
     </div>`;
   setTimeout(() => {
@@ -519,7 +556,7 @@ function drawDFA(cid, dfa) {
   const n = dfa.states.length;
   const nodeR = 28;
 
-  // ── Düğüm pozisyonları ──────────────────────────────────────
+  // ── Node positions ──────────────────────────────────────────
   const pos = {};
   const cx = W / 2, cy = H / 2;
 
@@ -529,12 +566,12 @@ function drawDFA(cid, dfa) {
     pos[dfa.states[0]] = { x: cx - 130, y: cy };
     pos[dfa.states[1]] = { x: cx + 130, y: cy };
   } else {
-    // Düğümler arası minimum mesafe: nodeR * 3.2
-    // Bunu sağlayan orbit yarıçapı:
+    // Minimum distance between nodes: nodeR * 3.2
+    // Orbit radius that satisfies this:
     const minDist = nodeR * 3.2;
     const orbit = Math.max(
-      minDist / (2 * Math.sin(Math.PI / n)),  // geometrik minimum
-      Math.min(cx, cy) - nodeR - 44           // canvas sınırına göre maksimum
+      minDist / (2 * Math.sin(Math.PI / n)),  // geometric minimum
+      Math.min(cx, cy) - nodeR - 44           // maximum based on canvas bounds
     );
     dfa.states.forEach((s, i) => {
       const a = (2 * Math.PI * i / n) - Math.PI / 2;
@@ -542,7 +579,7 @@ function drawDFA(cid, dfa) {
     });
   }
 
-  // ── Kenar haritası ──────────────────────────────────────────
+  // ── Edge map ────────────────────────────────────────────────
   const edgeMap = {};
   for (const from of dfa.states) {
     for (const sym of dfa.alpha) {
@@ -560,7 +597,7 @@ function drawDFA(cid, dfa) {
   const C_NODE = '#58a6ff';
   const C_LABEL = '#c9d1d9';
 
-  // ── Kenarları çiz ───────────────────────────────────────────
+  // ── Draw edges ──────────────────────────────────────────────
   ctx.font = `11px 'IBM Plex Mono', monospace`;
 
   for (const ek in edgeMap) {
@@ -568,21 +605,21 @@ function drawDFA(cid, dfa) {
     const label = syms.join(', ');
     const p1 = pos[from], p2 = pos[to];
 
-    // Self-loop: merkeze karşı dışa
+    // Self-loop: outward away from center
     if (from === to) {
       const dx = p1.x - cx, dy = p1.y - cy;
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
 
-      // Node merkezinden dışarı doğru yön
+      // Outward direction from node center
       const nx = dx / len;
       const ny = dy / len;
 
-      // Bu değerler self-loop'un boyutunu ve node'a uzaklığını ayarlar
+      // Controls size of self-loop and its distance from the node
       const loopR = nodeR * 0.75;
       const loopCx = p1.x + nx * (nodeR + loopR * 0.95);
       const loopCy = p1.y + ny * (nodeR + loopR * 0.95);
 
-      // Node'a binen tam daire yerine dış tarafta açık yay çiziyoruz
+      // Draw an open arc on the outside instead of a full circle overlapping the node
       const baseAng = Math.atan2(p1.y - loopCy, p1.x - loopCx);
       const startAng = baseAng + 0.75;
       const endAng = baseAng + Math.PI * 2 - 0.75;
@@ -593,13 +630,13 @@ function drawDFA(cid, dfa) {
       ctx.arc(loopCx, loopCy, loopR, startAng, endAng);
       ctx.stroke();
 
-      // Ok ucunu yayın bitiş noktasına koy
+      // Place arrowhead at the end of the arc
       const tipX = loopCx + loopR * Math.cos(endAng);
       const tipY = loopCy + loopR * Math.sin(endAng);
       const arrowAng = endAng + Math.PI / 2;
       drawArrowHead(ctx, tipX, tipY, arrowAng, C_EDGE, 8);
 
-      // Etiket
+      // Label
       ctx.fillStyle = C_LABEL;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -611,14 +648,14 @@ function drawDFA(cid, dfa) {
     const dx = p2.x - p1.x, dy = p2.y - p1.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const ux = dx / dist, uy = dy / dist;
-    // Ok düğüm kenarından başlasın
+    // Start arrow from node perimeter
     const sx = p1.x + ux * (nodeR + 1);
     const sy = p1.y + uy * (nodeR + 1);
     const ex = p2.x - ux * (nodeR + 1);
     const ey = p2.y - uy * (nodeR + 1);
 
     const hasReverse = !!edgeMap[`${to}§${from}`];
-    // Çift yönlü kenarlarda eğri, tek yönlüde düz
+    // Curved for bidirectional edges, straight for unidirectional
     const bend = hasReverse ? 40 : 0;
     const mx = (sx + ex) / 2 - uy * bend;
     const my = (sy + ey) / 2 + ux * bend;
@@ -634,13 +671,13 @@ function drawDFA(cid, dfa) {
     }
     ctx.stroke();
 
-    // Ok ucu
+    // Arrowhead
     const arrowAng = hasReverse
       ? Math.atan2(ey - my, ex - mx)
       : Math.atan2(dy, dx);
     drawArrowHead(ctx, ex, ey, arrowAng, C_EDGE, 9);
 
-    // Etiket: kenar ortasında, çizgiye dik 14px offset
+    // Label: at edge midpoint, offset perpendicular to the line
     const lx = hasReverse ? mx : (sx + ex) / 2;
     const ly = hasReverse ? my : (sy + ey) / 2;
     ctx.fillStyle = C_LABEL;
@@ -649,12 +686,12 @@ function drawDFA(cid, dfa) {
     ctx.fillText(label, lx - uy * 5, ly + ux * 5);
   }
 
-  // ── Başlangıç oku ───────────────────────────────────────────
+  // ── Start arrow ─────────────────────────────────────────────
   const sp = pos[dfa.startState];
-  // Başlangıç oku her zaman düğümün dışarıdan gelen yönünden
+  // Start arrow always approaches the node from the outside
   const inAng = (n <= 2)
-    ? Math.PI   // soldan
-    : Math.atan2(cy - sp.y, cx - sp.x) + Math.PI; // merkezden uzak yön
+    ? Math.PI   // from the left
+    : Math.atan2(cy - sp.y, cx - sp.x) + Math.PI; // away from center
   const arrowLen = 38;
   const ax0 = sp.x + Math.cos(inAng) * (nodeR + arrowLen);
   const ay0 = sp.y + Math.sin(inAng) * (nodeR + arrowLen);
@@ -668,7 +705,7 @@ function drawDFA(cid, dfa) {
   ctx.stroke();
   drawArrowHead(ctx, ax1, ay1, Math.atan2(ay1 - ay0, ax1 - ax0), C_START, 9);
 
-  // ── Düğümleri çiz (kenarlara sonra çiz, üstte kalsın) ───────
+  // ── Draw nodes (after edges so nodes stay on top) ───────────
   for (const s of dfa.states) {
     const p = pos[s];
     const isAc = dfa.acceptStates.includes(s);
@@ -710,7 +747,7 @@ function drawArrowHead(ctx, x, y, angle, color, size) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// DİZİ TESTİ
+// STRING TEST
 // ─────────────────────────────────────────────────────────────
 
 
@@ -718,14 +755,14 @@ function drawArrowHead(ctx, x, y, angle, color, size) {
 // test.js
 // ════════════════════════════════════════════════════════════
 
-// ── Dizi Testi & Erişilebilirlik Analizi ─────────────────────
+// ── String Test & Reachability Analysis ───────────────────────
 function renderTestTab(r) {
-  // Erişilebilirlik analizi
+  // Reachability analysis
   const reached = reachableStates(r.origDFA);
-  let accessHTML = `<div class="tbl-wrap"><table><thead><tr><th>Durum</th><th>Erişilebilir?</th></tr></thead><tbody>`;
+  let accessHTML = `<div class="tbl-wrap"><table><thead><tr><th>State</th><th>Reachable?</th></tr></thead><tbody>`;
   for (const s of r.origDFA.states) {
     const yes = reached.has(s);
-    accessHTML += `<tr><td class="st">${s}</td><td class="${yes ? 'access-badge-yes' : 'access-badge-no'}">${yes ? '✓ Evet' : '✗ Hayır'}</td></tr>`;
+    accessHTML += `<tr><td class="st">${s}</td><td class="${yes ? 'access-badge-yes' : 'access-badge-no'}">${yes ? '✓ Yes' : '✗ No'}</td></tr>`;
   }
   accessHTML += `</tbody></table></div>`;
   document.getElementById('access-body').innerHTML = accessHTML;
@@ -745,7 +782,7 @@ function testString() {
   for (const ch of str) {
     const next = dfa.transitions[cur]?.[ch];
     if (next === undefined) {
-      deadReason = `"${ch}" sembolü için ${cur} durumundan geçiş tanımlı değil`;
+      deadReason = `No transition defined from state ${cur} for symbol "${ch}"`;
       break;
     }
     cur = next;
@@ -753,25 +790,25 @@ function testString() {
   }
 
   const accepted = !deadReason && dfa.acceptStates.includes(cur);
-  const traceStr = str.length === 0 ? 'ε (boş dizi)' : `"${raw}"`;
+  const traceStr = str.length === 0 ? 'ε (empty string)' : `"${raw}"`;
   const rejectReason = deadReason
     ? deadReason
-    : `Son durum ${cur} kabul durumu değil`;
+    : `Final state ${cur} is not an accept state`;
 
   res.className = `test-result ${accepted ? 'accept' : 'reject'}`;
   res.style.display = 'block';
-  res.innerHTML = `${accepted ? '✓ KABUL' : '✗ RED'}
+  res.innerHTML = `${accepted ? '✓ ACCEPTED' : '✗ REJECTED'}
     <div class="test-trace">${traceStr} → ${trace.join(' → ')}</div>
-    ${!accepted ? `<div class="test-trace" style="color:rgba(255,100,100,.7);margin-top:2px">Neden: ${rejectReason}</div>` : ''}`;
+    ${!accepted ? `<div class="test-trace" style="color:rgba(255,100,100,.7);margin-top:2px">Reason: ${rejectReason}</div>` : ''}`;
 }
 
 // ─────────────────────────────────────────────────────────────
-// BAŞLANGIÇ
+// INITIALIZATION
 // ─────────────────────────────────────────────────────────────
 
 
 // ══════════════════════════════════════════════════════════════
-// Global exports — inline onclick= handlers için gerekli
+// Global exports — required for inline onclick= handlers
 // ══════════════════════════════════════════════════════════════
 
 window.loadExample = loadExample;
@@ -781,5 +818,6 @@ window.switchTab = switchTab;
 window.runMinimization = runMinimization;
 window.testString = testString;
 
-// Başlangıç
+// Initialization
 loadExample(1);
+if (typeof loadEquivSample === 'function') loadEquivSample(1);
